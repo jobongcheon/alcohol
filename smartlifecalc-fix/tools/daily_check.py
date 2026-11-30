@@ -8,11 +8,13 @@ def norm(x):
     x = re.sub(r'<div class="separator".*?</div>', '', x, flags=re.S)
     return re.sub(r'\s+', '', html.unescape(re.sub(r'<[^>]+>', '', x)))
 titles, bodies, slugs = set(), {}, set()
+RAW = []
+RAWV = []
 s = open(vault, encoding='utf8').read()
 for t in re.findall(r'<textarea id="\w+" readonly hidden>(.*?)</textarea>', s, re.S):
     t = html.unescape(t).strip()
     if len(t) < 200: titles.add(t); slugs.add(t)
-    else: bodies[norm(t)] = t[:40]
+    else: bodies[norm(t)] = t[:40]; RAWV.append(t)
 def walk(o):
     if isinstance(o, list): [walk(x) for x in o]
     elif isinstance(o, dict):
@@ -22,9 +24,9 @@ def walk(o):
             if isinstance(o.get(k), str) and len(o[k]) > 200: bodies[norm(o[k])] = o.get('id', '?')
         [walk(v) for v in o.values() if isinstance(v, (list, dict))]
 for p in extra:
-    fs = [os.path.join(r, f) for r, _, fl in os.walk(p) for f in fl if f.endswith(('.json', '.html'))] if os.path.isdir(p) else [p]
+    fs = [os.path.join(r, f) for r, _, fl in os.walk(p) for f in fl if f.endswith(('.json', '.html', '.txt'))] if os.path.isdir(p) else [p]
     for f in fs:
-        if f.endswith('.html'): bodies[norm(open(f, encoding='utf8').read())] = f; continue
+        if f.endswith(('.html', '.txt')): t = open(f, encoding='utf8').read(); bodies[norm(t)] = f; RAW.append(t); continue
         try: walk(json.load(open(f, encoding='utf8')))
         except Exception: pass
 bad = 0
@@ -45,7 +47,10 @@ for k, base in BLOGS.items():
         if norm(c) not in bodies:
             import difflib
             nc = norm(c); best = max((difflib.SequenceMatcher(None, nc, b, autojunk=False).ratio() for b in bodies if abs(len(b) - len(nc)) < 4000), default=0)
-            if 'coupang' in c and best > 0.85: print(k, '   (쿠팡 상자가 들어간 글: 본문 %.0f%% 일치)' % (best * 100))
+            def chunks(t): return [x for x in (re.sub(r'\s+', '', html.unescape(y)) for y in re.split(r'<[^>]+>', t)) if len(x) >= 6]
+            lv = re.sub(r'\s+', '', html.unescape(re.sub(r'<[^>]+>', '', c)))
+            cont = any(ch and all(x in lv for x in ch) for ch in (chunks(t) for t in RAW + list(RAWV)))
+            if 'coupang' in c and (best > 0.85 or cont): print(k, '   (쿠팡 상자가 들어간 글: 카드 본문이 빠짐없이 들어 있음)' if cont else '   (쿠팡 상자가 들어간 글: 본문 %.0f%% 일치)' % (best * 100))
             else: p.append('본문이 카드와 다름(%.0f%%)' % (best * 100))
         if len(allt[t]) > 1: p.append('같은 제목 글이 %d개(중복)' % len(allt[t]))
         if not e.get('category'): p.append('라벨 없음')
