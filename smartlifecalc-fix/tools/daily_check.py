@@ -4,7 +4,19 @@ Sources: vault textareas + any JSON (list/dict) that carries title/slug/html|blo
 import sys, re, json, html, os, subprocess
 vault, day, extra = sys.argv[1], sys.argv[2], sys.argv[3:]
 BLOGS = {'KR': 'https://mylifedoo.blogspot.com', 'EN': 'https://www.smartlifecalc.com', 'JP': 'https://daily-glow-up.blogspot.com'}
+DM = ('9Md7DFyWu92KEJqJZUcExX', 'AJoN9XzCJ6w5zRkbCHTB1x', 'BkGpgujRPPDfBdEyu8Dup4')
+def strip_dm(x):
+    # 데일리 미 신문 상자(한국·미국·일본판)는 카드 본문 밖에서 붙는 것이 정상이므로 비교에서 뺀다
+    for u in DM:
+        i = x.find(u)
+        while i >= 0:
+            a = x.rfind('<div style="max-width:640px;margin:44px auto', 0, i)
+            b = x.find('</div></div>', i)
+            if a < 0 or b < 0: break
+            x = x[:a] + x[b + 12:]; i = x.find(u)
+    return x
 def norm(x):
+    x = strip_dm(x)
     x = re.sub(r'<div class="separator".*?</div>', '', x, flags=re.S)
     return re.sub(r'\s+', '', html.unescape(re.sub(r'<[^>]+>', '', x)))
 titles, bodies, slugs = set(), {}, set()
